@@ -1,6 +1,6 @@
-// Sub20 version 8c0ebc82145d
-const CACHE='sub20-shell-8c0ebc82145d';
-const ASSETS=["./index.html","./app.js?v=8c0ebc82145d","./engine.js?v=8c0ebc82145d","./style.css?v=8c0ebc82145d","./update.js?v=8c0ebc82145d","./manifest.json","./icon.png","./icon-maskable.png","./apple-touch-icon.png"];
+// Sub20 version 7bbdbf629ca5
+const CACHE='sub20-shell-7bbdbf629ca5';
+const ASSETS=["./index.html","./app.js?v=7bbdbf629ca5","./engine.js?v=7bbdbf629ca5","./style.css?v=7bbdbf629ca5","./update.js?v=7bbdbf629ca5","./manifest.json","./icon-v2.png","./icon-maskable-v2.png","./apple-touch-icon-v2.png","./sync.js?v=7bbdbf629ca5","./garmin.js?v=7bbdbf629ca5"];
 const scope=self.registration.scope;
 const within=url=>url.origin===self.location.origin&&url.href.startsWith(scope);
 self.addEventListener('install',event=>{

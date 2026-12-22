@@ -9,13 +9,13 @@
   "theme_color": "#101619",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "icon-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-maskable.png",
+      "src": "icon-maskable-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
