@@ -66,7 +66,100 @@ function session(date,type,minutes,p,ph,check){
  }else{let warm=Math.min(5,Math.floor(minutes/3));steps=[['Rustig starten',warm],['Ontspannen lopen',minutes-2*warm],['Uitlopen',warm]];desc=type==='long'?'Vergroot je aerobe basis op comfortabel tempo.':'Bouw aerobe conditie op met weinig vermoeidheid.'}
  return {date,type,title:labels[type][0],minutes,phase:ph,check,steps,desc,intensity,target,hard,km:minutes&&p?+(minutes*60/(p+100)).toFixed(1):null};
 }
+// Manual schedule overrides survive the rolling plan, profile edits and sync.
+// Keep a small immutable description of the session, not a second training log.
+const moveTypes=new Set(['easy','long','walkrun','interval','tempo','fartlek']);
+const movePhases=new Set(['Basis','Opbouw','Race-specifiek','Taper']);
+const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&dateKey(from(d))===d;
+function cleanMoves(moves){
+ const out={};
+ for(const [origin,v] of Object.entries(moves&&typeof moves==='object'&&!Array.isArray(moves)?moves:{}).slice(0,1000)){
+  if(!validDay(origin))continue;
+  if(validDay(v)){out[origin]=v;continue;}
+  if(v&&validDay(v.to)&&moveTypes.has(v.type)&&Number.isFinite(+v.minutes)&&+v.minutes>=8&&+v.minutes<=120){
+   out[origin]={to:v.to,type:v.type,minutes:Math.round(+v.minutes),phase:movePhases.has(v.phase)?v.phase:'Basis'};
+  }
+ }
+ return out;
+}
+function makeMove(s,to){const original=s.move||s;return {to,type:original.type,minutes:original.minutes,phase:original.phase};}
+function canMoveSession(s,state,start=today()){
+ return !!(s&&s.date>=start&&s.date<state.profile.race&&moveTypes.has((s.move||s).type)&&!(state.logs||[]).some(l=>l.date===s.date));
+}
+function moveBlock(state,plans,s,d,start=today()){
+ const original=s.move||s, origin=s.origin||s.date, end=state.profile.race;
+ if(!validDay(d)||d<start||d>=end||Math.abs(diff(d,origin))>7)return 'date';
+ if((state.logs||[]).some(l=>l.date===d))return 'logged';
+ if((state.unavailable||[]).includes(d))return 'unavailable';
+ if(plans.some(x=>x.date===d&&x.date!==s.date&&(x.type!=='rest'||x.move)))return 'occupied';
+ if(activitiesAt(state,d).some(a=>num(a.rpe)>=4))return 'sport';
+ if(state.profile.health==='hold'||currentCheck(state,d)!=='normal')return 'recovery';
+ const hard=['interval','tempo','fartlek'].includes(original.type);
+ if(hard&&diff(end,d)<=3||original.type==='long'&&diff(end,d)<=2)return 'race';
+ if(hard&&(block(state,d)||plans.some(x=>x.date!==s.date&&x.hard&&Math.abs(diff(x.date,d))<=1)))return 'recovery';
+ return '';
+}
+function applyMoves(state,plans,start=today()){
+ const clean=cleanMoves(state.moves), end=state.profile.race, reservations=[];
+ const destinations=new Set();
+ for(const [origin,v] of Object.entries(clean).sort(([a],[b])=>a.localeCompare(b))){
+  const s=plans.find(x=>x.date===origin);
+  const rec=typeof v==='string'&&s&&moveTypes.has(s.type)?makeMove(s,v):v;
+  if(!rec||typeof rec==='string'||origin>=end||rec.to>=end||Math.abs(diff(rec.to,origin))>7||destinations.has(rec.to))continue;
+  if(origin<start&&rec.to<start)continue;
+  reservations.push({origin,...rec});destinations.add(rec.to);
+ }
+ const removed=new Set(reservations.flatMap(r=>[r.origin,r.to]));
+ const result=plans.filter(s=>!removed.has(s.date)||s.type==='race');
+ const baseline=(seconds(state.profile.recent5k)||seconds(state.profile.pb)||0)/5;
+ for(const r of reservations){
+  if(r.to<start||(state.logs||[]).some(l=>l.date===r.to))continue;
+  const stub={date:r.to,origin:r.origin,move:r};
+  // Respect new sport commitments and recovery changes after rescheduling.
+  const reason=moveBlock(state,result,stub,r.to,start);
+  const cap=clamp(num(state.profile.minutes,40),10,120);
+  const type=reason?'rest':r.type, minutes=reason?0:Math.min(r.minutes,cap);
+  const moved=session(r.to,type,minutes,baseline,r.phase,currentCheck(state,r.to));
+  if(reason){moved.desc='Deze verplaatste training vraagt een nieuwe planning door een gewijzigde sportactiviteit of herstelstatus.';}
+  result.push({...moved,origin:r.origin,move:r,moveBlocked:reason});
+ }
+ return result.sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+// Illustrative, uncalibrated scenario model: not a clinical or statistically validated prediction.
+// Use actual 5K times only, avoid extrapolating a trend beyond twelve weeks.
+function goalChance(state,asOf=today()){
+ const p=state.profile||{},remaining=validDay(p.race)?diff(p.race,asOf):NaN,target=1200;
+ if(!Number.isFinite(remaining)||remaining<0)return {available:false,reason:'past'};
+ const validTime=v=>{const t=seconds(v);return t>=750&&t<=7200?t:null;};
+ const byDate=new Map();
+ for(const l of state.logs||[]){
+  const value=validTime(l.result);
+  if(l.status!=='done'||!value||!validDay(l.date)||l.date>asOf||diff(asOf,l.date)>180||num(l.distance)<4.95||num(l.distance)>5.15)continue;
+  const old=byDate.get(l.date);if(!old||value<old)byDate.set(l.date,value);
+ }
+ const series=Array.from(byDate,([date,value])=>({date,value})).sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);
+ const recent=validTime(p.recent5k),pb=validTime(p.pb),last=series[series.length-1];
+ const reference=last?.value||recent||pb;
+ if(!reference)return {available:false,reason:'missing'};
+ const age=last?diff(asOf,last.date):null,source=last?'logged':recent?'profile':'pb',slopes=[];
+ for(let i=0;i<series.length;i++)for(let j=i+1;j<series.length;j++){
+  const days=diff(series[j].date,series[i].date);
+  if(days>=14&&days<=120)slopes.push(7*Math.log(series[j].value/series[i].value)/days);
+ }
+ slopes.sort((a,b)=>a-b);
+ const middle=slopes.length?(slopes[Math.floor((slopes.length-1)/2)]+slopes[Math.ceil((slopes.length-1)/2)])/2:0;
+ const useTrend=slopes.length>0&&age<=45;
+ const rate=useTrend?clamp(middle*(series.length-1)/(series.length+1),-.005,.005):0;
+ const weeks=Math.min(84,remaining)/7,projected=reference*Math.exp(rate*weeks);
+ // Deliberately assumed rather than empirically calibrated dispersion. More time or
+ // fewer observations means wider scenarios, never a guaranteed improvement.
+ const spread=Math.max(15,reference*(.012+.003*weeks+(useTrend?0:.015)+(age===null||age>30?.01:0)));
+ const fraction=1/(1+Math.exp((projected-target)/spread));
+ const percent=Math.round(fraction*20)*5;
+ return {available:true,percent,reference,source,date:last?.date||null,remaining,count:series.length,trend:useTrend,illustrative:true};
+}
 function feasibility(p){let t=seconds(p.recent5k)||seconds(p.pb),n=diff(p.race,today());if(!t||p.level==='beginner')return 'Bouw eerst een comfortabele 5 km op. Een Sub 20-datum is voorlopig een ambitie, geen voorspelling.';if(t<1200)return 'Je ingevoerde record is al onder 20 minuten. Focus op een duurzame volgende race.';if(n<28||t>1500||n<70&&t>1320)return 'Sub 20 op deze datum is onzeker. Kies desnoods een tussendoel rond je huidige niveau of verplaats de race.';return 'Je traject heeft ruimte om te trainen, maar Sub 20 is nooit gegarandeerd. Evalueer op basis van echte resultaten.'}
 function pacing(t,mode){let parts=Array(5).fill(Math.floor(t/5)),rem=t-parts[0]*5;for(let i=0;i<rem;i++)parts[4-i]++;if(mode==='negative'){parts[0]+=5;parts[1]+=2;parts[3]-=2;parts[4]-=5}return parts.map((v,i)=>({km:i+1,split:v,total:parts.slice(0,i+1).reduce((a,b)=>a+b,0)}))}
-return {today,dateKey,add,diff,weekday,days,seconds,time,pace,plan,session,activitiesAt,currentCheck,feasibility,pacing,labels};
+return {today,dateKey,add,diff,weekday,days,seconds,time,pace,plan,session,activitiesAt,currentCheck,feasibility,pacing,labels,cleanMoves,makeMove,canMoveSession,moveBlock,applyMoves,goalChance};
 });
