@@ -5,17 +5,17 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0e1316",
-  "theme_color": "#101619",
+  "background_color": "#060d17",
+  "theme_color": "#09121e",
   "icons": [
     {
-      "src": "icon-v2.png",
+      "src": "icon-v3.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-maskable-v2.png",
+      "src": "icon-maskable-v3.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

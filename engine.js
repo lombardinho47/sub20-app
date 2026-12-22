@@ -8,29 +8,87 @@ const time=s=>{s=Math.round(s);return String(Math.floor(s/60)).padStart(2,'0')+'
 const pace=s=>time(s)+'/km';
 const phase=(i,n)=>n<=7?'Taper':i>=n-7?'Taper':i/n<.32?'Basis':i/n<.65?'Opbouw':'Race-specifiek';
 const activitiesAt=(state,d)=>(state.activities||[]).filter(a=>a.date===d||(!a.date&&+a.day===weekday(d)));
+// Completed activities use stable IDs in the existing encrypted activities array.
+// Legacy daily running logs remain valid; arbitrary runs can coexist on one date.
+const completedActivities=state=>(state.activities||[]).filter(a=>a&&a.completed===true&&typeof a.date==='string');
+function runningRecords(state){
+ const legacy=(state.logs||[]).filter(l=>l.status==='done');
+ const additional=completedActivities(state).filter(a=>a.sportCode==='run').map(a=>({...a,title:a.title||'Looptraining',minutes:num(a.duration),distance:num(a.distance),status:'done'}));
+ return [...legacy,...additional];
+}
+function latestRunTime(state,d=today()){
+ const record=runningRecords(state).filter(l=>l.date<=d&&diff(d,l.date)<=180&&num(l.distance)>=4.95&&num(l.distance)<=5.15&&seconds(l.result)>=750&&seconds(l.result)<=7200).sort((a,b)=>b.date.localeCompare(a.date)||num(b.ts)-num(a.ts))[0];
+ return record?seconds(record.result):seconds(state.profile?.recent5k)||seconds(state.profile?.pb)||0;
+}
+function bestRunTime(state){
+ const results=[seconds(state.profile?.pb),...runningRecords(state).filter(l=>num(l.distance)>=4.95&&num(l.distance)<=5.15).map(l=>seconds(l.result))].filter(t=>t>=750&&t<=7200);
+ return results.length?Math.min(...results):null;
+}
+function sportKey(a){
+ if(a.sportCode)return a.sportCode;
+ const sport=String(a.sport||'').toLowerCase();
+ if(/voetbal|football/.test(sport))return 'football';
+ if(/wielrennen|cycling|fietsen/.test(sport))return 'cycling';
+ if(/kracht|fitness|strength/.test(sport))return 'strength';
+ if(/zwemmen|swimming/.test(sport))return 'swimming';
+ return sport;
+}
+function loadActivitiesAt(state,d){
+ const all=activitiesAt(state,d),actual=new Set(all.filter(a=>a.completed).map(sportKey));
+ // An actual logged session substitutes for a matching scheduled sport on the same day.
+ return all.filter(a=>a.completed||!actual.has(sportKey(a)));
+}
+const isStrength=a=>a.sportCode==='strength'||/kracht|strength|fitness/i.test(String(a.sport||''));
+function strengthPlan(state,runs,start=today(),end=state.profile.race){
+ const p=state.profile||{},all=state.activities||[],done=completedActivities(state),recordedRuns=runningRecords(state);
+ if(p.strengthEnabled===false||p.health==='hold'||num(p.age,25)<18||diff(end,start)<=7)return [];
+ const fromWeek=d=>add(d,-((weekday(d)+6)%7)),limit=Math.min(365,Math.max(0,diff(end,start))),planned=[];
+ const established=done.filter(a=>isStrength(a)&&a.date<=start&&diff(start,a.date)<=35).length>=2;
+ const max=established?2:1, runDates=new Map(runs.map(s=>[s.date,s]));
+ const loadAt=d=>activitiesAt(state,d).filter(a=>!(a.completed&&a.sportCode==='run'));
+ const existingStrength=all.filter(a=>isStrength(a));
+ const strengthDates=d=>existingStrength.some(a=>a.date===d||!a.date&&num(a.day)===weekday(d));
+ const adjacentHard=d=>[-1,0,1].some(i=>{let k=add(d,i),r=runDates.get(k);return r?.hard||r?.type==='long'||activitiesAt(state,k).some(a=>num(a.rpe)>=7)||recordedRuns.some(l=>l.date===k&&num(l.rpe)>=7);});
+ for(let i=0;i<limit;i++){
+  const d=add(start,i),w=fromWeek(d),s=runDates.get(d);
+  if(diff(end,d)<=7||!(p.days||[]).map(Number).includes(weekday(d))||state.unavailable?.includes(d)||currentCheck(state,d)!=='normal'||adjacentHard(d))continue;
+  if(loadAt(d).length||s&&s.type!=='easy'&&s.type!=='walkrun'&&s.type!=='rest')continue;
+  if([-1,0,1].some(k=>strengthDates(add(d,k)))||planned.some(x=>Math.abs(diff(d,x.date))<2))continue;
+  const dates=Array.from({length:7},(_,j)=>add(w,j));
+  const existing=dates.filter(strengthDates).length;
+  if(existing+planned.filter(x=>fromWeek(x.date)===w).length>=max)continue;
+  // Do not fill the last non-sport/non-run recovery day.
+  const occupied=dates.filter(k=>runDates.get(k)&&runDates.get(k).type!=='rest'||activitiesAt(state,k).length||planned.some(x=>x.date===k));
+  if(!occupied.includes(d)&&occupied.length>=6)continue;
+  // Conservative, technique-first assistance; not a maximal lifting or plyometric program.
+  const variant=(planned.length+done.filter(isStrength).length)%2?'B':'A';
+  planned.push({date:d,variant,minutes:established?25:20,sets:established?2:1,rpe:established?'5–6':'4–5',paired:!!s&&s.type!=='rest'});
+ }
+ return planned;
+}
 const block=(state,d)=>{let dates=[d];for(let n=1;n<=2;n++) dates.push(add(d,n),add(d,-n));return dates.some(k=>{
- let delta=Math.abs(diff(k,d));return activitiesAt(state,k).some(a=>num(a.rpe)>=7 && delta<=1) || (state.logs||[]).some(a=>a.date===k&&a.status==='done'&&num(a.rpe)>=7&&delta<=1);
+ let delta=Math.abs(diff(k,d));return loadActivitiesAt(state,k).some(a=>num(a.rpe)>=7 && delta<=1) || runningRecords(state).some(a=>a.date===k&&num(a.rpe)>=7&&delta<=1);
 })};
-function currentCheck(state,d){let records=[...(state.checks||[]),...(state.logs||[]).filter(x=>x.status==='done')].filter(x=>x.date<=d).sort((a,b)=>b.date.localeCompare(a.date)||((b.ts||0)-(a.ts||0))||Number(b.pain==='yes'||b.health==='ill')-Number(a.pain==='yes'||a.health==='ill'));let latest=records[0];if(!latest)return 'normal';let age=diff(d,latest.date);if(latest.pain==='yes'||latest.health==='ill'||latest.health==='pain')return 'hold';if(age<=2&&(num(latest.fatigue)>=4||num(latest.sleep)===1||num(latest.rpe)>=9||latest.energy==='low'))return 'light';return 'normal'}
+function currentCheck(state,d){let records=[...(state.checks||[]),...runningRecords(state),...completedActivities(state).filter(a=>a.sportCode!=='run')].filter(x=>x.date<=d).sort((a,b)=>b.date.localeCompare(a.date)||((b.ts||0)-(a.ts||0))||Number(b.pain==='yes'||b.health==='ill')-Number(a.pain==='yes'||a.health==='ill'));let latest=records[0];if(!latest)return 'normal';let age=diff(d,latest.date);if(latest.pain==='yes'||latest.health==='ill'||latest.health==='pain')return 'hold';if(age<=2&&(num(latest.fatigue)>=4||num(latest.sleep)===1||num(latest.rpe)>=9||latest.energy==='low'))return 'light';return 'normal'}
 function plan(state,start=today(),end=state.profile.race){
  const p=state.profile,n=Math.max(0,Math.min(365,diff(end,start))), weeks=Math.ceil(n/7);
  if(!p||!p.race||diff(end,start)<0)return [];
- let level=p.level, count=clamp(num(p.frequency,3),1,7), km=Math.max(0,num(p.km)), known=seconds(p.recent5k)||seconds(p.pb), baseline=known?known/5:0;
+ let level=p.level, count=clamp(num(p.frequency,3),1,7), km=Math.max(0,num(p.km)), known=latestRunTime(state,start), baseline=known?known/5:0;
  const novice=level==='beginner'||count<2||km<8||num(p.age,25)<18, existing=Math.min(count, p.days.length), maxRuns=novice?Math.min(3,existing):Math.min(5,existing),
  daysAvail=p.days.map(Number), result=[], planHard=[];
- const actual=[...(state.logs||[])].filter(l=>l.status==='done'&&l.distance>0&&diff(start,l.date)>0&&diff(start,l.date)<=14);
+ const actual=runningRecords(state).filter(l=>l.distance>0&&diff(start,l.date)>0&&diff(start,l.date)<=14);
  const recent=actual.reduce((s,l)=>s+num(l.distance),0)/2, baselineKm=actual.length>=3?Math.min(km||recent,recent):km;
  let baselineMin=baselineKm>0?baselineKm*((baseline||420)+80)/60:Math.min(45,maxRuns*15);
  for(let w=0;w<weeks;w++){
    let candidates=[];
-   for(let j=0;j<7&&w*7+j<n;j++){let d=add(start,w*7+j);if(daysAvail.includes(weekday(d))&&!activitiesAt(state,d).some(a=>num(a.rpe)>=6)&&!(state.unavailable||[]).includes(d))candidates.push(d)}
+   for(let j=0;j<7&&w*7+j<n;j++){let d=add(start,w*7+j);if(daysAvail.includes(weekday(d))&&!loadActivitiesAt(state,d).some(a=>num(a.rpe)>=6)&&!(state.unavailable||[]).includes(d))candidates.push(d)}
    // Select evenly across available dates; prioritize the days with least external load.
-   const sportDays=Array.from({length:7},(_,i)=>add(start,w*7+i)).filter(d=>activitiesAt(state,d).some(a=>num(a.rpe)>=4)).length;const runLimit=Math.max(0,Math.min(maxRuns,6-sportDays));let selected=[];if(candidates.length>runLimit){for(let k=0;k<runLimit;k++)selected.push(candidates[Math.round(k*(candidates.length-1)/Math.max(1,runLimit-1))])}else selected=candidates;
+   const sportDays=Array.from({length:7},(_,i)=>add(start,w*7+i)).filter(d=>loadActivitiesAt(state,d).some(a=>num(a.rpe)>=4)).length;const runLimit=Math.max(0,Math.min(maxRuns,6-sportDays));let selected=[];if(candidates.length>runLimit){for(let k=0;k<runLimit;k++)selected.push(candidates[Math.round(k*(candidates.length-1)/Math.max(1,runLimit-1))])}else selected=candidates;
    selected=Array.from(new Set(selected));
    let phaseName=phase(Math.max(0,diff(start,p.start||start))+w*7,Math.max(1,diff(end,p.start||start))), weekly=baselineMin*(1+Math.min(.20,Math.floor(w/2)*.04));
    // Future growth is provisional; actual results override baseline on every recalculation.
    weekly*=sportDays>=3?.75:sportDays>=2?.88:1;if(w>0&&w%4===3)weekly*=.83;if(phaseName==='Taper')weekly*=.60;
-   const externalHard=Array.from({length:7},(_,i)=>add(start,w*7+i)).reduce((a,d)=>a+activitiesAt(state,d).filter(x=>num(x.rpe)>=7).length,0);
+   const externalHard=Array.from({length:7},(_,i)=>add(start,w*7+i)).reduce((a,d)=>a+loadActivitiesAt(state,d).filter(x=>num(x.rpe)>=7).length,0);
    let hardLimit=novice||n<8||selected.length<2||phaseName==='Basis'&&w===0?0:Math.min(1,Math.max(0,2-externalHard));
    let hardDate=selected.find(d=>!block(state,d)&&!planHard.some(h=>Math.abs(diff(d,h))<=1)&&currentCheck(state,d)==='normal'&&diff(end,d)>3);
    let remaining=weekly;
@@ -84,12 +142,12 @@ function cleanMoves(moves){
 }
 function makeMove(s,to){const original=s.move||s;return {to,type:original.type,minutes:original.minutes,phase:original.phase};}
 function canMoveSession(s,state,start=today()){
- return !!(s&&s.date>=start&&s.date<state.profile.race&&moveTypes.has((s.move||s).type)&&!(state.logs||[]).some(l=>l.date===s.date));
+ return !!(s&&s.date>=start&&s.date<state.profile.race&&moveTypes.has((s.move||s).type)&&!(state.logs||[]).some(l=>l.date===s.date)&&!runningRecords(state).some(l=>l.date===s.date));
 }
 function moveBlock(state,plans,s,d,start=today()){
  const original=s.move||s, origin=s.origin||s.date, end=state.profile.race;
  if(!validDay(d)||d<start||d>=end||Math.abs(diff(d,origin))>7)return 'date';
- if((state.logs||[]).some(l=>l.date===d))return 'logged';
+ if((state.logs||[]).some(l=>l.date===d)||runningRecords(state).some(l=>l.date===d))return 'logged';
  if((state.unavailable||[]).includes(d))return 'unavailable';
  if(plans.some(x=>x.date===d&&x.date!==s.date&&(x.type!=='rest'||x.move)))return 'occupied';
  if(activitiesAt(state,d).some(a=>num(a.rpe)>=4))return 'sport';
@@ -111,9 +169,9 @@ function applyMoves(state,plans,start=today()){
  }
  const removed=new Set(reservations.flatMap(r=>[r.origin,r.to]));
  const result=plans.filter(s=>!removed.has(s.date)||s.type==='race');
- const baseline=(seconds(state.profile.recent5k)||seconds(state.profile.pb)||0)/5;
+ const baseline=latestRunTime(state,start)/5;
  for(const r of reservations){
-  if(r.to<start||(state.logs||[]).some(l=>l.date===r.to))continue;
+  if(r.to<start||(state.logs||[]).some(l=>l.date===r.to)||runningRecords(state).some(l=>l.date===r.to))continue;
   const stub={date:r.to,origin:r.origin,move:r};
   // Respect new sport commitments and recovery changes after rescheduling.
   const reason=moveBlock(state,result,stub,r.to,start);
@@ -133,7 +191,7 @@ function goalChance(state,asOf=today()){
  if(!Number.isFinite(remaining)||remaining<0)return {available:false,reason:'past'};
  const validTime=v=>{const t=seconds(v);return t>=750&&t<=7200?t:null;};
  const byDate=new Map();
- for(const l of state.logs||[]){
+ for(const l of runningRecords(state)){
   const value=validTime(l.result);
   if(l.status!=='done'||!value||!validDay(l.date)||l.date>asOf||diff(asOf,l.date)>180||num(l.distance)<4.95||num(l.distance)>5.15)continue;
   const old=byDate.get(l.date);if(!old||value<old)byDate.set(l.date,value);
@@ -161,5 +219,5 @@ function goalChance(state,asOf=today()){
 }
 function feasibility(p){let t=seconds(p.recent5k)||seconds(p.pb),n=diff(p.race,today());if(!t||p.level==='beginner')return 'Bouw eerst een comfortabele 5 km op. Een Sub 20-datum is voorlopig een ambitie, geen voorspelling.';if(t<1200)return 'Je ingevoerde record is al onder 20 minuten. Focus op een duurzame volgende race.';if(n<28||t>1500||n<70&&t>1320)return 'Sub 20 op deze datum is onzeker. Kies desnoods een tussendoel rond je huidige niveau of verplaats de race.';return 'Je traject heeft ruimte om te trainen, maar Sub 20 is nooit gegarandeerd. Evalueer op basis van echte resultaten.'}
 function pacing(t,mode){let parts=Array(5).fill(Math.floor(t/5)),rem=t-parts[0]*5;for(let i=0;i<rem;i++)parts[4-i]++;if(mode==='negative'){parts[0]+=5;parts[1]+=2;parts[3]-=2;parts[4]-=5}return parts.map((v,i)=>({km:i+1,split:v,total:parts.slice(0,i+1).reduce((a,b)=>a+b,0)}))}
-return {today,dateKey,add,diff,weekday,days,seconds,time,pace,plan,session,activitiesAt,currentCheck,feasibility,pacing,labels,cleanMoves,makeMove,canMoveSession,moveBlock,applyMoves,goalChance};
+return {today,dateKey,add,diff,weekday,days,seconds,time,pace,plan,session,activitiesAt,loadActivitiesAt,completedActivities,runningRecords,latestRunTime,bestRunTime,strengthPlan,currentCheck,feasibility,pacing,labels,cleanMoves,makeMove,canMoveSession,moveBlock,applyMoves,goalChance};
 });

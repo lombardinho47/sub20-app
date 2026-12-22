@@ -1,32 +1,15 @@
-<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sub 20"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#101619"><meta name="description" content="Jouw persoonlijke 5 km-coach. Een verantwoord traject naar Sub 20."><title>Sub 20 — Your race. Your pace.</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-v2.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png"><link rel="stylesheet" href="style.css?v=4c8965a54898"><style>.sync-entry{flex-shrink:0;min-height:44px;white-space:nowrap;color:var(--lime)}.sync-entry[data-sync="error"],.sync-entry[data-sync="conflict"],.sync-entry[data-sync="auth"]{color:var(--yellow)}#syncDialog .field input{font-size:16px}@media(max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){.header-right{gap:6px;max-width:65%}.header-right .sync-entry{padding:8px 10px;font-size:12px}#syncDialog .field input{min-height:48px}}</style><style>
-#swipeNav{display:none}
+<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sub 20"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#09121e"><meta name="description" content="Jouw persoonlijke 5 km-coach. Een verantwoord traject naar Sub 20."><title>Sub 20 — Your race. Your pace.</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-v3.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v3.png"><link rel="stylesheet" href="style.css?v=75b1d77e7c77"><style>.sync-entry{flex-shrink:0;min-height:44px;white-space:nowrap;color:var(--lime)}.sync-entry[data-sync="error"],.sync-entry[data-sync="conflict"],.sync-entry[data-sync="auth"]{color:var(--yellow)}#syncDialog .field input{font-size:16px}@media(max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){.header-right{gap:6px;max-width:65%}.header-right .sync-entry{padding:8px 10px;font-size:12px}#syncDialog .field input{min-height:48px}}</style><style>
+
 @media (max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){
 :root{--phone-nav:0px}
 #mobileNav{display:none!important}
 #view{touch-action:pan-y pinch-zoom;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));}
-#swipeNav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px calc(var(--phone-gutter) + env(safe-area-inset-right,0px)) 4px calc(var(--phone-gutter) + env(safe-area-inset-left,0px));border-bottom:1px solid var(--border);background:#101719}
-#swipePage{min-height:44px;max-width:60%;padding:0 12px 0 0;background:transparent;color:var(--lime);font:inherit;font-weight:700;font-size:16px;border:0}
-#swipeHint{font-size:12px;color:var(--sub);text-align:right}
 .toast{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 #view.swiping{transition:none;will-change:transform;user-select:none;-webkit-user-select:none}
 }
 </style><style>
-.home-categories,.swipe-preview{display:none}
+.swipe-preview{display:none}
 @media (max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){
-.home-categories{display:block;margin:20px 0 24px}
-.home-categories h2{margin:0 0 12px;font-size:21px;letter-spacing:-.6px}
-.home-category-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.home-category{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto auto auto;gap:8px 10px;width:100%;min-height:142px;padding:18px;text-align:left;border:1px solid #3b494a;border-radius:20px;background:linear-gradient(125deg,#24382b 0%,#171f23 82%);color:var(--txt);overflow:hidden;touch-action:pan-y pinch-zoom}
-.home-category:nth-child(2){background:linear-gradient(125deg,#183d40,#171f23 84%);border-color:#31595a;--tile-accent:#7ce6df}
-.home-category:nth-child(3){background:linear-gradient(125deg,#3b3423,#171f23 84%);border-color:#574931;--tile-accent:#efc979}
-.home-category:nth-child(4){background:linear-gradient(125deg,#343b28,#171f23 84%);border-color:#4b5737;--tile-accent:#d1f87b}
-.home-category:nth-child(5){background:linear-gradient(125deg,#2c2d42,#171f23 84%);border-color:#464761;--tile-accent:#c2b9ff}
-.home-category:nth-child(6){background:linear-gradient(125deg,#28353b,#171f23 84%);border-color:#40515b;--tile-accent:#a8c9d5}
-.home-category:active{border-color:var(--tile-accent,var(--lime))}
-.home-category-title{grid-column:1;font-size:17px;font-weight:780;line-height:1.2}
-.home-category-value{grid-column:1;font-size:clamp(24px,6.6vw,32px);font-weight:850;letter-spacing:-.8px;line-height:1.08;color:var(--tile-accent,var(--lime));overflow-wrap:anywhere}
-.home-category-sub{grid-column:1;font-size:13px;color:#c2cfd0;line-height:1.45;overflow-wrap:anywhere}
-.home-category-arrow{grid-column:2;grid-row:1/4;align-self:center;justify-self:end;width:40px;height:40px;display:grid;place-items:center;border:1px solid #ffffff38;border-radius:50%;font-size:28px;line-height:1;color:var(--tile-accent,var(--lime));background:#0e131644}
 #view.swiping{transition:none;will-change:transform;user-select:none;-webkit-user-select:none}
 #view.swipe-settle{will-change:transform;transition:transform 160ms cubic-bezier(.20,.75,.30,1)}
 .swipe-preview{position:fixed;left:0;right:0;bottom:0;z-index:4;display:none;background:var(--bg);overflow:hidden;pointer-events:none;will-change:transform}
@@ -35,37 +18,15 @@
 .swipe-preview main{margin:0 auto;width:100%;pointer-events:none}
 body.swipe-active{overflow-x:hidden}
 }
-</style></head><body>
-<div class="shell"><aside class="sidebar"><button class="brand" data-nav="home"><span class="mark"><span>S</span><i></i><b>20</b></span><span class="brandname">SUB<span>20</span><small>RUNNING COACH</small></span></button><div class="nav" id="nav"></div><div class="sidebar-foot"><div class="goalbadge"><span class="dot"></span> <b>YOUR RACE.</b><br>YOUR PACE.</div><button class="text-btn" data-nav="profile" id="profileLink">Instellingen & privacy</button></div></aside>
-<div class="main"><header><div class="mobile-brand"><span class="mark smallmark"><span>S</span><i></i><b>20</b></span><strong>SUB<span class="accent">20</span></strong></div><div class="breadcrumbs"><span>SUB 20</span><span class="slash">/</span><span id="crumb">Dashboard</span></div><div class="header-right"><span id="todayLabel"></span><button type="button" class="pill quiet sync-entry" id="syncEntry" aria-label="Synchronisatie tussen apparaten">↔ Sync</button><button class="pill quiet" data-nav="profile"><span class="avatar" id="avatar">S</span><span id="headerName">Demo</span></button></div></header><div id="swipeNav" aria-label="Paginanavigatie"><select id="swipePage" aria-label="Kies een pagina"></select><span id="swipeHint" aria-hidden="true">← Veeg →</span></div><main id="view"></main><footer><span>SUB 20 · TRAIN SMART. RUN STRONG.</span><button class="text-btn" data-nav="sources">Wetenschappelijke basis</button></footer></div><nav id="mobileNav"></nav></div>
-<dialog id="syncDialog" aria-label="Synchronisatie"></dialog><dialog id="modal"><div id="modalContent"></div></dialog><div class="toast" id="toast" role="status"></div><script src="engine.js?v=4c8965a54898"></script><script src="app.js?v=4c8965a54898"></script><script src="update.js?v=4c8965a54898"></script><script src="sync.js?v=4c8965a54898"></script><script src="garmin.js?v=4c8965a54898" defer></script><script>
+</style><style>.brand-icon{display:block;width:53px;height:53px;object-fit:contain;flex:0 0 auto;border-radius:13px;border:1px solid #29312d}.brand-icon.smallmark{width:36px;height:36px;border-radius:9px}.mobile-brand{border:0;background:transparent;color:var(--txt);padding:0;text-align:left;min-height:44px;cursor:pointer}.mobile-brand:focus-visible{outline:2px solid var(--lime);outline-offset:3px}</style></head><body>
+<div class="shell"><aside class="sidebar"><button class="brand" data-nav="home"><img class="brand-icon" src="icon-v3.png" alt=""><span class="brandname">SUB<span>20</span><small>RUNNING COACH</small></span></button><div class="nav" id="nav"></div><div class="sidebar-foot"><div class="goalbadge"><span class="dot"></span> <b>YOUR RACE.</b><br>YOUR PACE.</div><button class="text-btn" data-nav="profile" id="profileLink">Instellingen & privacy</button></div></aside>
+<div class="main"><header><button type="button" class="mobile-brand" data-nav="home" aria-label="Naar de hoofdpagina"><img class="brand-icon smallmark" src="icon-v3.png" alt=""><strong>SUB<span class="accent">20</span></strong></button><div class="breadcrumbs"><span>SUB 20</span><span class="slash">/</span><span id="crumb">Dashboard</span></div><div class="header-right"><span id="todayLabel"></span><button type="button" class="pill quiet sync-entry" id="syncEntry" aria-label="Synchronisatie tussen apparaten">↔ Sync</button><button class="pill quiet" data-nav="profile"><span class="avatar" id="avatar">S</span><span id="headerName">Demo</span></button></div></header><main id="view"></main><footer><span>SUB 20 · TRAIN SMART. RUN STRONG.</span><button class="text-btn" data-nav="sources">Wetenschappelijke basis</button></footer></div><nav id="mobileNav"></nav></div>
+<dialog id="syncDialog" aria-label="Synchronisatie"></dialog><dialog id="modal"><div id="modalContent"></div></dialog><div class="toast" id="toast" role="status"></div><script src="engine.js?v=75b1d77e7c77"></script><script src="app.js?v=75b1d77e7c77"></script><script src="update.js?v=75b1d77e7c77"></script><script src="sync.js?v=75b1d77e7c77"></script><script src="garmin.js?v=75b1d77e7c77" defer></script><script>
 (()=>{
-const view=document.querySelector('#view'),picker=document.querySelector('#swipePage'),hint=document.querySelector('#swipeHint');
+const view=document.querySelector('#view');
 const mobile=matchMedia('(max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape)');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const order=['home','train','progress','fuel','race','profile','sources'];
-const options=order.map(id=>[id,({home:'Home',train:'Train',progress:'Progress',fuel:'Fuel',race:'Race lab',profile:'Profile',sources:'Bronnen'})[id]]);
-picker.innerHTML=options.map(([id,title])=>'<option value="'+id+'">'+title+'</option>').join('');
-const update=()=>{picker.value=page;picker.querySelector('[value="sources"]').textContent=tr('Bronnen','Research');picker.setAttribute('aria-label',tr('Kies een pagina','Choose a page'));hint.textContent=tr('← Veeg →','← Swipe →');};
-const categoryRows=()=>{
- const p=state.profile,logs=state.logs.filter(l=>l.status==='done'),days=new Set(logs.map(l=>l.date)).size,km=logs.reduce((sum,l)=>sum+(Number(l.distance)||0),0),next=future()[0],plannedDays=(p.days||[]).length,chance=E.goalChance(state,T()),left=E.diff(p.race,T());
- const avoid=String(p.allergies||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean),foods=meals.filter(m=>(p.diet==='all'||p.diet==='vegetarian'&&m[6]!=='all'||p.diet==='vegan'&&m[6]==='vegan')&&!avoid.some(x=>m[7].includes(x))).length;
- const count=days+' '+(days===1?tr('trainingsdag','training day'):tr('trainingsdagen','training days'));
- return [
- ['train','Train',plannedDays+' '+tr('dagen/week','days/week'),next?tr('Volgende: ','Next: ')+label(next)+' · '+fmt(next.date):tr('Geen loopsessie gepland','No run scheduled')],
- ['progress','Progress',count,km.toFixed(1)+' km · '+(chance.available?(state.demo?tr('demokans ','sample estimate '):tr('doelkans (schatting) ','goal estimate '))+(chance.percent===0?'<5%':chance.percent===100?'>95%':chance.percent+'%'):tr('Nog geen doelinschatting','No goal estimate yet'))],
- ['fuel','Fuel',foods+' '+tr('maaltijdideeën','meal ideas'),tr('Voeding, supplementen en herstel','Nutrition, supplements and recovery')],
- ['race','Race lab',left>=0?left+' '+tr('dagen','days'):tr('Datum voorbij','Date passed'),left>=0?tr('Tot je wedstrijd · doel 19:59','Until your race · goal 19:59'):tr('Kies een nieuwe wedstrijddatum','Choose a new race date')],
- ['profile','Profile',state.demo?tr('Demo','Demo'):(p.name||tr('Jouw profiel','Your profile')),tr('Garmin, synchronisatie en instellingen','Garmin, sync and settings')],
- ['sources',tr('Bronnen','Research'),research.length+' '+tr('bronnen','sources'),tr('Wetenschappelijke basis van je schema','Scientific basis of your plan')]
- ];
-};
-const addCategories=(root,live=false)=>{
- if(root.querySelector('.home-categories'))return;
- const section=document.createElement('section');section.className='home-categories';if(live){section.id='homeCategories';section.setAttribute('aria-labelledby','homeCategoriesTitle')}
- section.innerHTML='<h2'+(live?' id="homeCategoriesTitle"':'')+'>'+tr('Categorieën','Categories')+'</h2><div class="home-category-list">'+categoryRows().map(([id,title,value,sub])=>'<button type="button" class="home-category" data-nav="'+id+'"><span class="home-category-title">'+esc(title)+'</span><span class="home-category-value">'+esc(value)+'</span><span class="home-category-sub">'+esc(sub)+'</span><span class="home-category-arrow" aria-hidden="true">›</span></button>').join('')+'</div>';
- const hero=root.querySelector('.hero');if(hero)hero.before(section);else root.prepend(section);
-};
+const order=['home','train','activities','progress','fuel','race','profile','sources'];
 const preview=document.createElement('div');preview.className='swipe-preview';preview.inert=true;preview.setAttribute('aria-hidden','true');
 const previewBody=document.createElement('main');preview.append(previewBody);document.body.append(preview);
 let gesture=null,ignoreClickUntil=0,frame=0,settleTimer=0,previewPage=null;
@@ -73,16 +34,15 @@ const clear=()=>{
  gesture=null;cancelAnimationFrame(frame);frame=0;clearTimeout(settleTimer);settleTimer=0;previewPage=null;preview.classList.remove('active','swipe-settle');preview.style.transform='';previewBody.innerHTML='';
  view.classList.remove('swiping','swipe-settle');view.style.transform='';document.body.classList.remove('swipe-active');
 };
-const baseRender=render;render=function(){if(gesture||settleTimer)clear();baseRender();update();if(page==='home')addCategories(view,true);};update();if(page==='home')addCategories(view,true);
-picker.addEventListener('change',()=>nav(picker.value));
+const baseRender=render;render=function(){if(gesture||settleTimer)clear();baseRender();};
 const blocked=e=>document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,option,label,[contenteditable],a,summary,[role="slider"]')||document.getSelection()?.toString();
 const destination=direction=>order[order.indexOf(page)+direction];
-const pageHtml={home,train,progress,fuel,race,profile,sources};
+const pageHtml={home,train,activities,progress,fuel,race,profile,sources};
 const makePreview=next=>{
  if(previewPage===next)return;
  previewPage=next;
  if(!next){preview.classList.remove('active');previewBody.innerHTML='';return}
- previewBody.innerHTML=pageHtml[next]();if(next==='home')addCategories(previewBody);
+ previewBody.innerHTML=pageHtml[next]();
  previewBody.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
  preview.classList.add('active');
 };
