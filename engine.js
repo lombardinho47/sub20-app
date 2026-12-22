@@ -36,7 +36,7 @@ function sportKey(a){
 function loadActivitiesAt(state,d){
  const all=activitiesAt(state,d),actual=new Set(all.filter(a=>a.completed).map(sportKey));
  // An actual logged session substitutes for a matching scheduled sport on the same day.
- return all.filter(a=>a.completed||!actual.has(sportKey(a)));
+ const fulfilled=new Set(all.filter(a=>a.completed&&a.plannedId).map(a=>a.plannedId));return all.filter(a=>a.completed||!fulfilled.has(a.id)&&(a.manualTraining===true||!actual.has(sportKey(a))));
 }
 const isStrength=a=>a.sportCode==='strength'||/kracht|strength|fitness/i.test(String(a.sport||''));
 function strengthPlan(state,runs,start=today(),end=state.profile.race){
@@ -80,14 +80,14 @@ function plan(state,start=today(),end=state.profile.race){
  const recent=actual.reduce((s,l)=>s+num(l.distance),0)/2, baselineKm=actual.length>=3?Math.min(km||recent,recent):km;
  let baselineMin=baselineKm>0?baselineKm*((baseline||420)+80)/60:Math.min(45,maxRuns*15);
  for(let w=0;w<weeks;w++){
-   let candidates=[];
-   for(let j=0;j<7&&w*7+j<n;j++){let d=add(start,w*7+j);if(daysAvail.includes(weekday(d))&&!loadActivitiesAt(state,d).some(a=>num(a.rpe)>=6)&&!(state.unavailable||[]).includes(d))candidates.push(d)}
+   const dates=Array.from({length:Math.min(7,n-w*7)},(_,i)=>add(start,w*7+i)),ownRunDays=dates.filter(d=>activitiesAt(state,d).some(a=>a.manualTraining===true&&sportKey(a)==='run')),ownMinutes=ownRunDays.reduce((sum,d)=>sum+loadActivitiesAt(state,d).filter(a=>sportKey(a)==='run').reduce((n,a)=>n+num(a.duration),0),0);let candidates=[];
+   for(let j=0;j<7&&w*7+j<n;j++){let d=add(start,w*7+j);if(!ownRunDays.includes(d)&&daysAvail.includes(weekday(d))&&!loadActivitiesAt(state,d).some(a=>num(a.rpe)>=6)&&!(state.unavailable||[]).includes(d))candidates.push(d)}
    // Select evenly across available dates; prioritize the days with least external load.
-   const sportDays=Array.from({length:7},(_,i)=>add(start,w*7+i)).filter(d=>loadActivitiesAt(state,d).some(a=>num(a.rpe)>=4)).length;const runLimit=Math.max(0,Math.min(maxRuns,6-sportDays));let selected=[];if(candidates.length>runLimit){for(let k=0;k<runLimit;k++)selected.push(candidates[Math.round(k*(candidates.length-1)/Math.max(1,runLimit-1))])}else selected=candidates;
+   const sportDays=Array.from({length:7},(_,i)=>add(start,w*7+i)).filter(d=>loadActivitiesAt(state,d).some(a=>num(a.rpe)>=4)).length;const occupied=dates.filter(d=>ownRunDays.includes(d)||loadActivitiesAt(state,d).some(a=>num(a.rpe)>=4)).length;const runLimit=Math.max(0,Math.min(maxRuns-ownRunDays.length,6-occupied));let selected=[];if(candidates.length>runLimit){for(let k=0;k<runLimit;k++)selected.push(candidates[Math.round(k*(candidates.length-1)/Math.max(1,runLimit-1))])}else selected=candidates;
    selected=Array.from(new Set(selected));
    let phaseName=phase(Math.max(0,diff(start,p.start||start))+w*7,Math.max(1,diff(end,p.start||start))), weekly=baselineMin*(1+Math.min(.20,Math.floor(w/2)*.04));
    // Future growth is provisional; actual results override baseline on every recalculation.
-   weekly*=sportDays>=3?.75:sportDays>=2?.88:1;if(w>0&&w%4===3)weekly*=.83;if(phaseName==='Taper')weekly*=.60;
+   weekly*=sportDays>=3?.75:sportDays>=2?.88:1;if(w>0&&w%4===3)weekly*=.83;if(phaseName==='Taper')weekly*=.60;weekly=Math.max(0,weekly-ownMinutes);
    const externalHard=Array.from({length:7},(_,i)=>add(start,w*7+i)).reduce((a,d)=>a+loadActivitiesAt(state,d).filter(x=>num(x.rpe)>=7).length,0);
    let hardLimit=novice||n<8||selected.length<2||phaseName==='Basis'&&w===0?0:Math.min(1,Math.max(0,2-externalHard));
    let hardDate=selected.find(d=>!block(state,d)&&!planHard.some(h=>Math.abs(diff(d,h))<=1)&&currentCheck(state,d)==='normal'&&diff(end,d)>3);
@@ -150,7 +150,7 @@ function moveBlock(state,plans,s,d,start=today()){
  if((state.logs||[]).some(l=>l.date===d)||runningRecords(state).some(l=>l.date===d))return 'logged';
  if((state.unavailable||[]).includes(d))return 'unavailable';
  if(plans.some(x=>x.date===d&&x.date!==s.date&&(x.type!=='rest'||x.move)))return 'occupied';
- if(activitiesAt(state,d).some(a=>num(a.rpe)>=4))return 'sport';
+ if(activitiesAt(state,d).some(a=>num(a.rpe)>=4||a.manualTraining===true&&sportKey(a)==='run'))return 'sport';
  if(state.profile.health==='hold'||currentCheck(state,d)!=='normal')return 'recovery';
  const hard=['interval','tempo','fartlek'].includes(original.type);
  if(hard&&diff(end,d)<=3||original.type==='long'&&diff(end,d)<=2)return 'race';
