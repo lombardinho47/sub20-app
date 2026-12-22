@@ -1,4 +1,55 @@
-<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sub 20"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#101619"><meta name="description" content="Jouw persoonlijke 5 km-coach. Een verantwoord traject naar Sub 20."><title>Sub 20 — Your race. Your pace.</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-v2.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png"><link rel="stylesheet" href="style.css?v=7bbdbf629ca5"><style>.sync-entry{flex-shrink:0;min-height:44px;white-space:nowrap;color:var(--lime)}.sync-entry[data-sync="error"],.sync-entry[data-sync="conflict"],.sync-entry[data-sync="auth"]{color:var(--yellow)}#syncDialog .field input{font-size:16px}@media(max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){.header-right{gap:6px;max-width:65%}.header-right .sync-entry{padding:8px 10px;font-size:12px}#syncDialog .field input{min-height:48px}}</style></head><body>
+<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sub 20"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#101619"><meta name="description" content="Jouw persoonlijke 5 km-coach. Een verantwoord traject naar Sub 20."><title>Sub 20 — Your race. Your pace.</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-v2.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png"><link rel="stylesheet" href="style.css?v=8e2bbb80afe1"><style>.sync-entry{flex-shrink:0;min-height:44px;white-space:nowrap;color:var(--lime)}.sync-entry[data-sync="error"],.sync-entry[data-sync="conflict"],.sync-entry[data-sync="auth"]{color:var(--yellow)}#syncDialog .field input{font-size:16px}@media(max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){.header-right{gap:6px;max-width:65%}.header-right .sync-entry{padding:8px 10px;font-size:12px}#syncDialog .field input{min-height:48px}}</style><style>
+#swipeNav{display:none}
+@media (max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){
+:root{--phone-nav:0px}
+#mobileNav{display:none!important}
+#view{touch-action:pan-y pinch-zoom;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));}
+#swipeNav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px calc(var(--phone-gutter) + env(safe-area-inset-right,0px)) 4px calc(var(--phone-gutter) + env(safe-area-inset-left,0px));border-bottom:1px solid var(--border);background:#101719}
+#swipePage{min-height:44px;max-width:60%;padding:0 12px 0 0;background:transparent;color:var(--lime);font:inherit;font-weight:700;font-size:16px;border:0}
+#swipeHint{font-size:12px;color:var(--sub);text-align:right}
+.toast{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+#view.swiping{transition:none;will-change:transform;user-select:none;-webkit-user-select:none}
+}
+</style></head><body>
 <div class="shell"><aside class="sidebar"><button class="brand" data-nav="home"><span class="mark"><span>S</span><i></i><b>20</b></span><span class="brandname">SUB<span>20</span><small>RUNNING COACH</small></span></button><div class="nav" id="nav"></div><div class="sidebar-foot"><div class="goalbadge"><span class="dot"></span> <b>YOUR RACE.</b><br>YOUR PACE.</div><button class="text-btn" data-nav="profile" id="profileLink">Instellingen & privacy</button></div></aside>
-<div class="main"><header><div class="mobile-brand"><span class="mark smallmark"><span>S</span><i></i><b>20</b></span><strong>SUB<span class="accent">20</span></strong></div><div class="breadcrumbs"><span>SUB 20</span><span class="slash">/</span><span id="crumb">Dashboard</span></div><div class="header-right"><span id="todayLabel"></span><button type="button" class="pill quiet sync-entry" id="syncEntry" aria-label="Synchronisatie tussen apparaten">↔ Sync</button><button class="pill quiet" data-nav="profile"><span class="avatar" id="avatar">S</span><span id="headerName">Demo</span></button></div></header><main id="view"></main><footer><span>SUB 20 · TRAIN SMART. RUN STRONG.</span><button class="text-btn" data-nav="sources">Wetenschappelijke basis</button></footer></div><nav id="mobileNav"></nav></div>
-<dialog id="syncDialog" aria-label="Synchronisatie"></dialog><dialog id="modal"><div id="modalContent"></div></dialog><div class="toast" id="toast" role="status"></div><script src="engine.js?v=7bbdbf629ca5"></script><script src="app.js?v=7bbdbf629ca5"></script><script src="update.js?v=7bbdbf629ca5"></script><script src="sync.js?v=7bbdbf629ca5"></script><script src="garmin.js?v=7bbdbf629ca5" defer></script></body></html>
+<div class="main"><header><div class="mobile-brand"><span class="mark smallmark"><span>S</span><i></i><b>20</b></span><strong>SUB<span class="accent">20</span></strong></div><div class="breadcrumbs"><span>SUB 20</span><span class="slash">/</span><span id="crumb">Dashboard</span></div><div class="header-right"><span id="todayLabel"></span><button type="button" class="pill quiet sync-entry" id="syncEntry" aria-label="Synchronisatie tussen apparaten">↔ Sync</button><button class="pill quiet" data-nav="profile"><span class="avatar" id="avatar">S</span><span id="headerName">Demo</span></button></div></header><div id="swipeNav" aria-label="Paginanavigatie"><select id="swipePage" aria-label="Kies een pagina"></select><span id="swipeHint" aria-hidden="true">← Veeg →</span></div><main id="view"></main><footer><span>SUB 20 · TRAIN SMART. RUN STRONG.</span><button class="text-btn" data-nav="sources">Wetenschappelijke basis</button></footer></div><nav id="mobileNav"></nav></div>
+<dialog id="syncDialog" aria-label="Synchronisatie"></dialog><dialog id="modal"><div id="modalContent"></div></dialog><div class="toast" id="toast" role="status"></div><script src="engine.js?v=8e2bbb80afe1"></script><script src="app.js?v=8e2bbb80afe1"></script><script src="update.js?v=8e2bbb80afe1"></script><script src="sync.js?v=8e2bbb80afe1"></script><script src="garmin.js?v=8e2bbb80afe1" defer></script><script>
+(()=>{
+const view=document.querySelector('#view'),picker=document.querySelector('#swipePage'),hint=document.querySelector('#swipeHint');
+const mobile=matchMedia('(max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape)');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const order=navig.map(item=>item[0]);
+const options=[...navig.map(item=>[item[0],item[2]]),['race','Race lab'],['sources','Bronnen']];
+picker.innerHTML=options.map(([id,title])=>'<option value="'+id+'">'+title+'</option>').join('');
+const update=()=>{picker.value=page;picker.querySelector('[value="sources"]').textContent=tr('Bronnen','Research');picker.setAttribute('aria-label',tr('Kies een pagina','Choose a page'));hint.textContent=tr('← Veeg →','← Swipe →');};
+const baseRender=render;render=function(){baseRender();update();};update();
+picker.addEventListener('change',()=>nav(picker.value));
+let gesture=null,ignoreClickUntil=0,animation=null;
+const clear=()=>{gesture=null;view.style.transform='';view.classList.remove('swiping')};
+const blocked=e=>document.querySelector('dialog[open]')||e.target.closest('input,textarea,select,option,label,[contenteditable],a,summary,[role="slider"]')||document.getSelection()?.toString();
+const destination=direction=>{const i=order.indexOf(page);return i<0?(page==='race'?'home':'profile'):order[i+direction]};
+view.addEventListener('pointerdown',e=>{
+ if(!mobile.matches||e.pointerType!=='touch'||!e.isPrimary||blocked(e)||e.clientX<22||e.clientX>innerWidth-22){clear();return;}
+ animation?.cancel();clear();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false};
+});
+view.addEventListener('pointermove',e=>{
+ const g=gesture;if(!g||e.pointerId!==g.id)return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(!g.horizontal){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){clear();return;}if(Math.abs(dx)<14||Math.abs(dx)<Math.abs(dy)*1.3)return;g.horizontal=true;view.classList.add('swiping');try{view.setPointerCapture(e.pointerId)}catch{}}
+ if(!reduced.matches)view.style.transform='translateX('+Math.max(-64,Math.min(64,dx*.32))+'px)';
+});
+view.addEventListener('pointerup',e=>{
+ const g=gesture;if(!g||e.pointerId!==g.id)return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ const horizontal=g.horizontal||Math.abs(dx)>Math.abs(dy)*1.5&&Math.abs(dx)>20;
+ const next=horizontal&&Math.abs(dx)>=Math.max(48,innerWidth*.15)&&Math.abs(dx)>Math.abs(dy)*1.35?destination(dx<0?1:-1):null;
+ clear();if(horizontal)ignoreClickUntil=performance.now()+350;
+ if(next&&next!==page&&!document.querySelector('dialog[open]')){
+  nav(next);if(!reduced.matches&&view.animate)animation=view.animate([{transform:'translateX('+(dx<0?38:-38)+'px)',opacity:.78},{transform:'translateX(0)',opacity:1}],{duration:180,easing:'ease-out'});
+ }
+});
+view.addEventListener('pointercancel',clear);view.addEventListener('lostpointercapture',clear);
+view.addEventListener('click',e=>{if(performance.now()<ignoreClickUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}},true);
+mobile.addEventListener('change',clear);
+})();
+</script></body></html>
