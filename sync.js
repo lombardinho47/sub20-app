@@ -101,7 +101,7 @@ const KEY=String(config.publishableKey||'');
 const ready=/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(URL)&&/^sb_publishable_/.test(KEY);
 const nl=()=>state.lang!=='en',T=(n,e)=>nl()?n:e;
 const e=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-let dbp,session=null,deviceKey=null,base=null,baseRevision=0,lastSync=0,conflict=null,status='idle',detail='',running=false,loading=true,queued=null,codeShown='',email='',flow=0,active=false;
+let dbp,session=null,deviceKey=null,base=null,baseRevision=0,lastSync=0,conflict=null,status='idle',detail='',running=false,loading=true,queued=null,codeShown='',email='',flow=0,active=false,rotationPending=null,rotationBusy=false;
 function db(){
  if(!dbp)dbp=new Promise((resolve,reject)=>{
   const req=indexedDB.open('Sub20EncryptedSyncV1',1);
@@ -149,13 +149,115 @@ async function freshToken(){
 const table='/rest/v1/sub20_vaults';
 const filter=()=>'?user_id=eq.'+encodeURIComponent(session.uid);
 async function readRow(){const token=await freshToken();const rows=await request(table+filter()+'&select=user_id,revision,iv,ciphertext,changed_at','GET',undefined,token);if(!Array.isArray(rows)||rows.length>1)throw Error('Vault response invalid');return rows[0]||null;}
-async function writeRow(row,data){
+async function writeRow(row,data,key=deviceKey){
  const token=await freshToken(),rev=(row?.revision||0)+1;
- const payload={...await C.encrypt(deviceKey,session.uid,rev,data),revision:rev};
+ const payload={...await C.encrypt(key,session.uid,rev,data),revision:rev};
  try{
   const result=row?await request(table+filter()+'&revision=eq.'+row.revision,'PATCH',payload,token,{Prefer:'return=representation'}):await request(table,'POST',{user_id:session.uid,...payload},token,{Prefer:'return=representation'});
   return Array.isArray(result)&&result.length===1&&result[0].revision===rev?result[0]:null;
  }catch(err){if(err.http===409||err.code==='23505')return null;throw err;}
+}
+// Atomic staging and completion also protect browsers without Web Locks.
+async function stageRotation(candidate){
+ const d=await db();return new Promise((ok,fail)=>{
+  const tx=d.transaction('vault','readwrite'), store=tx.objectStore('vault'), req=store.get('pendingRotation');let staged=false;
+  req.onsuccess=()=>{if(!req.result){store.put(candidate,'pendingRotation');staged=true;}};
+  tx.oncomplete=()=>ok(staged);tx.onerror=()=>fail(tx.error);tx.onabort=tx.onerror;
+ });
+}
+async function completeRotation(candidate,applied){
+ const d=await db();return new Promise((ok,fail)=>{
+  const tx=d.transaction('vault','readwrite'),store=tx.objectStore('vault'),req=store.get('pendingRotation');let completed=false;
+  req.onsuccess=()=>{
+   if(req.result?.id!==candidate.id)return;
+   if(applied)store.put({uid:candidate.uid,key:candidate.key},'key');
+   store.delete('pendingRotation');completed=true;
+  };
+  tx.oncomplete=()=>ok(completed);tx.onerror=()=>fail(tx.error);tx.onabort=tx.onerror;
+ });
+}
+// A staged non-exportable key stays on this device until the server confirms the
+// new ciphertext. A failed or interrupted request never discards the old key.
+async function settleRotation(row){
+ const pending=await get('pendingRotation');
+ rotationPending=pending?.uid===session?.uid?pending:null;
+ if(!rotationPending||!row||row.revision<rotationPending.target)return {pending:rotationPending,applied:false};
+ const candidate=rotationPending;
+ try{await C.decrypt(candidate.key,session.uid,row);}
+ catch{
+  // Only discard a failed candidate if the old key authenticates a revision that
+  // has already advanced past the compare-and-swap target.
+  await C.decrypt(deviceKey,session.uid,row);
+  if(!await completeRotation(candidate,false))throw Error(T('Een ander venster herstelt de code. Open Sync opnieuw.','Another window is recovering the code. Reopen Sync.'));
+  rotationPending=null;
+  return {pending:null,applied:false,rejected:true};
+ }
+ if(!await completeRotation(candidate,true)){
+  const installed=await get('key');
+  if(installed?.uid!==session.uid)throw Error(T('Een ander venster herstelt de code. Open Sync opnieuw.','Another window is recovering the code. Reopen Sync.'));
+  await C.decrypt(installed.key,session.uid,row);
+  deviceKey=installed.key;
+ }else deviceKey=candidate.key;
+ rotationPending=null;
+ return {pending:null,applied:true};
+}
+function ensureSameSnapshot(remote){
+ let disk;
+ try{disk=C.validate(JSON.parse(localStorage.getItem('sub20-v1')||'null'));}
+ catch{throw Error(T('Maak eerst een back-up en synchroniseer je persoonlijke plan.','Back up and sync your personal plan first.'));}
+ if(!C.same(C.validate(state),remote)||!C.same(disk,remote))
+  throw Error(T('Nog niet alle gegevens zijn gesynchroniseerd. Sluit dit venster, synchroniseer opnieuw en probeer daarna opnieuw.','Some changes have not synced. Close this window, sync again, then retry.'));
+}
+async function rotateVault(code){
+ if(!active||!session||!deviceKey||!navigator.onLine||running||rotationBusy)
+  throw Error(T('Wacht tot de synchronisatie klaar is en probeer online opnieuw.','Wait for sync to finish and retry online.'));
+ rotationBusy=true;
+ const work=async()=>{
+  if(running||!active||!session||!deviceKey)throw Error(T('Synchronisatie is bezig. Probeer opnieuw.','Sync is busy. Please retry.'));
+  running=true;
+  try{
+   // Same-user browser tabs may have already finished a rotation.
+   const installed=await get('key');
+   if(installed?.uid===session.uid)deviceKey=installed.key;
+   const row=await readRow();
+   if(!row)throw Error(T('Er is nog geen cloudkluis. Synchroniseer je gegevens eerst.','There is no cloud vault yet. Sync your data first.'));
+   const existing=await settleRotation(row);
+   if(existing.applied){finishRotation();return;}
+   if(existing.rejected&&!code)throw Error(T('De vorige wijziging is niet doorgevoerd. Synchroniseer en maak een nieuwe code aan.','The previous change was not applied. Sync and create a new code.'));
+   const data=await C.decrypt(deviceKey,session.uid,row);
+   let candidate=existing.pending;
+   // At the first confirmation all local edits must be in the cloud. When resuming
+   // after a failed request, keep subsequent local edits intact for the next sync.
+   if(!candidate){
+    ensureSameSnapshot(data);
+    if(!code)throw Error(T('Maak eerst een nieuwe code aan.','Generate a new code first.'));
+    candidate={id:C.generateKey(),uid:session.uid,key:await C.importKey(code),target:row.revision+1};
+    // Store first, write second. Never keep plaintext codes in persistent storage.
+    if(!await stageRotation(candidate)){
+     rotationPending=await get('pendingRotation');
+     throw Error(T('Er is al een codewijziging bezig. Hervat die via Sync.','A pairing-code change is already pending. Resume it via Sync.'));
+    }
+    rotationPending=candidate;
+   }
+   if(candidate.target!==row.revision+1)throw Error(T('De cloudversie is gewijzigd. Sluit het venster en synchroniseer opnieuw.','The cloud revision changed. Close and sync again.'));
+   // Do not write local data here: rotate only the authenticated cloud snapshot.
+   // Edits after staging remain local and will merge normally with the new key.
+   const saved=await writeRow(row,data,candidate.key);
+   const actual=saved||await readRow();
+   const checked=await settleRotation(actual);
+   if(!checked.applied)throw Error(T('De codewijziging is nog niet bevestigd. Hervat ze via Sync. Je gegevens zijn niet gewist.','The code change is not confirmed yet. Resume it via Sync. Your data has not been deleted.'));
+   finishRotation();
+  }finally{running=false;}
+ };
+ try{
+  if(navigator.locks?.request)await navigator.locks.request('sub20-vault-sync',{ifAvailable:true},lock=>{if(!lock)throw Error(T('Een ander venster synchroniseert. Probeer opnieuw.','Another window is syncing. Please retry.'));return work();});
+  else await work();
+ }finally{rotationBusy=false;}
+}
+function finishRotation(){
+ codeShown='';flow=3;conflict=null;lastSync=Date.now();
+ setStatus('ok',T('Nieuwe koppelcode actief. Gebruik deze op je andere apparaten.','New pairing code active. Use it on your other devices.'));
+ paint();
 }
 function localSnapshot(){return state.demo?C.clone(state):C.validate(state);}
 function safeToApply(){return !document.querySelector('#modal[open],#syncDialog[open]')&&!document.querySelector('input:focus,select:focus,textarea:focus');}
@@ -189,9 +291,13 @@ async function sync(choice){
     }catch{throw Error(T('Lokale gegevens konden niet veilig worden gelezen.','Local data could not be read safely.'));}
     const local=localSnapshot();
     // Refresh metadata across tabs. Never change active account unexpectedly.
+    const installed=await get('key');
+    if(installed?.uid===session.uid)deviceKey=installed.key;
     const meta=await get('base');
     if(meta?.uid===session.uid){base=meta.state;baseRevision=meta.revision;}
     const row=await readRow();
+    const recovery=await settleRotation(row);
+    if(recovery.pending){setStatus('error',T('Een codewijziging wacht op bevestiging. Open Sync en hervat ze.','A pairing-code change is awaiting confirmation. Open Sync to resume.'));return;}
     if(!row){
      if(local.demo){setStatus('idle',T('Maak eerst je persoonlijke trainingsplan.','Create your personal training plan first.'));return;}
      if(!active||!session||!deviceKey)return;
@@ -245,13 +351,16 @@ function paint(){
  if(flow===4&&codeShown){
   dlgBody('<div class="notice warn">'+T('Bewaar deze nieuwe geheime code in je wachtwoordbeheerder. Zonder koppelcode kun je je cloudgegevens niet herstellen. Deel de code met niemand.','Save this new secret code in your password manager. Without it you cannot recover your cloud data. Do not share it.')+'</div><div class="field" style="margin-top:16px"><label for="pairCode">'+T('Jouw nieuwe koppelcode','Your new pairing code')+'</label><input id="pairCode" readonly value="'+e(codeShown)+'"></div><div class="buttons">'+b(T('Ik heb de code veilig bewaard','I saved the code safely'),'activate')+b(T('Annuleren','Cancel'),'cancelCode','secondary')+'</div><p class="tiny" id="syncFeedback" role="status"></p>');return;
  }
+ if(flow===5&&codeShown){
+  dlgBody('<div class="notice warn">'+T('Maak eerst een back-up via Profiel. Bewaar de nieuwe geheime code in je wachtwoordbeheerder. Na bevestiging moeten je andere apparaten deze nieuwe code gebruiken. Je trainingsgegevens blijven behouden.','First make a backup in Profile. Save the new secret code in your password manager. Once confirmed, your other devices must use it. Your training data stays intact.')+'</div><div class="field" style="margin-top:16px"><label for="pairCode">'+T('Nieuwe koppelcode (43 tekens)','New pairing code (43 characters)')+'</label><input id="pairCode" readonly autocomplete="off" autocapitalize="none" spellcheck="false" value="'+e(codeShown)+'"></div><div class="buttons">'+b(T('Kopieer code','Copy code'),'copyRotation','secondary')+b(T('Ik heb de code veilig bewaard — vervangen','I saved the code safely — replace'),'confirmRotation')+b(T('Annuleren','Cancel'),'cancelRotation','secondary')+'</div><p class="tiny" id="syncFeedback" role="status"></p>');return;
+ }
  if(!deviceKey||flow===2){
   dlgBody('<p class="sub">'+T('Gebruik dezelfde geheime koppelcode op je Mac en iPhone. Alleen gekoppelde apparaten kunnen je trainingen ontsleutelen.','Use the same secret pairing code on your Mac and iPhone. Only paired devices can decrypt your sessions.')+'</p><form id="syncKeyForm"><div class="field"><label for="syncKey">'+T('Koppelcode (43 tekens)','Pairing code (43 characters)')+'</label><input id="syncKey" type="password" maxlength="43" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><label class="row" style="align-items:flex-start;justify-content:flex-start;margin:14px 0"><input type="checkbox" required><span>'+T('Ik wil mijn bestaande trainingsgegevens versleuteld synchroniseren met dit account.','I want my existing training data to sync encrypted with this account.')+'</span></label><div class="buttons"><button class="btn" type="submit">'+T('Koppel dit apparaat','Pair this device')+'</button>'+b(T('Eerste apparaat: nieuwe code','First device: generate code'),'new','secondary')+'</div></form><p class="tiny" id="syncFeedback" role="status">'+e(detail)+'</p>'+b(T('Afmelden','Sign out'),'disconnect','secondary small'));return;
  }
  flow=3;
  const when=lastSync?new Intl.DateTimeFormat(nl()?'nl-BE':'en-GB',{dateStyle:'short',timeStyle:'short'}).format(new Date(lastSync)):T('Nog niet','Not yet');
  const conflictButtons=conflict?'<div class="notice warn">'+conflict.fields.length+' '+T('overlappende wijziging(en). Niet-overlappende wijzigingen worden in beide gevallen samengevoegd.','overlapping edit(s). Non-overlapping changes are merged either way.')+'</div><div class="buttons">'+b(T('Lokaal behouden','Keep local'),'local','secondary')+b(T('Cloud behouden','Keep cloud'),'cloud','secondary')+b(T('Beide versies exporteren','Export both versions'),'backup','secondary')+'</div>':'';
- dlgBody('<div class="notice '+(status==='error'||status==='conflict'?'warn':'')+'">'+e(detail||T('Gekoppeld','Paired'))+'</div><p class="sub">'+T('Laatste synchronisatie: ','Last sync: ')+when+'</p><p class="tiny">'+T('Synchroniseert automatisch wanneer de app open en online is. Het wachtwoord van je account vervangt de geheime koppelcode niet.','Syncs automatically when the app is open and online. Your account does not replace your secret pairing code.')+'</p>'+conflictButtons+'<div class="buttons">'+b(T('Nu synchroniseren','Sync now'),'sync')+b(T('Andere koppelcode','Enter another code'),'rekey','secondary')+b(T('Apparaat ontkoppelen','Unpair device'),'disconnect','secondary')+'</div><p class="tiny" id="syncFeedback" role="status"></p>');
+ dlgBody('<div class="notice '+(status==='error'||status==='conflict'?'warn':'')+'">'+e(detail||T('Gekoppeld','Paired'))+'</div><p class="sub">'+T('Laatste synchronisatie: ','Last sync: ')+when+'</p><p class="tiny">'+T('Synchroniseert automatisch wanneer de app open en online is. Het wachtwoord van je account vervangt de geheime koppelcode niet.','Syncs automatically when the app is open and online. Your account does not replace your secret pairing code.')+'</p>'+conflictButtons+'<div class="buttons">'+b(T('Nu synchroniseren','Sync now'),'sync')+b(T('Andere koppelcode','Enter another code'),'rekey','secondary')+(rotationPending?b(T('Hervat codewijziging','Resume code change'),'resumeRotation','secondary'):b(T('Koppelcode vergeten? Vernieuwen','Forgot pairing code? Replace'),'startRotation','secondary'))+b(T('Apparaat ontkoppelen','Unpair device'),'disconnect','secondary')+'</div><p class="tiny" id="syncFeedback" role="status"></p>');
 }
 function feedback(msg){detail=msg;const f=dlg.querySelector('#syncFeedback');if(f)f.textContent=msg;}
 async function pair(code){
@@ -264,7 +373,8 @@ async function pair(code){
  deviceKey=key;active=true;flow=3;codeShown='';setStatus('idle',T('Apparaat gekoppeld.','Device paired.'));paint();dlg.close();schedule(100);
 }
 entry.addEventListener('click',()=>{flow=session?(deviceKey?3:2):0;paint();if(!dlg.open)dlg.showModal()});
-dlg.addEventListener('close',()=>{if(flow===4){codeShown='';flow=2;}schedule(400)});
+dlg.addEventListener('cancel',ev=>{if(rotationBusy)ev.preventDefault()});
+dlg.addEventListener('close',()=>{if(flow===4){codeShown='';flow=2;}if(flow===5){codeShown='';flow=3;}schedule(400)});
 dlg.addEventListener('submit',async ev=>{
  ev.preventDefault();const form=ev.target,submit=form.querySelector('button[type="submit"]');if(!submit||submit.disabled)return;submit.disabled=true;
  try{
@@ -280,6 +390,7 @@ dlg.addEventListener('submit',async ev=>{
 });
 dlg.addEventListener('click',async ev=>{
  const btn=ev.target.closest('button');if(!btn)return;
+ if(rotationBusy)return;
  if(btn.hasAttribute('data-sync-close')){dlg.close();return;}
  const a=btn.dataset.syncAction;if(!a||btn.disabled)return;btn.disabled=true;
  try{
@@ -291,14 +402,32 @@ dlg.addEventListener('click',async ev=>{
   if(a==='backup'){if(conflict)download('Sub20_sync_conflict_backup.json',JSON.stringify({local:conflict.local,cloud:conflict.remote},null,2),'application/json');}
   if(a==='local'||a==='cloud'){if(!conflict)return;const choice={token:conflict.token,mode:a};dlg.close();await sync(choice);}
   if(a==='rekey'){flow=2;paint();}
+  if(a==='startRotation'){
+   if(!active||!deviceKey||status!=='ok'||running)throw Error(T('Synchroniseer eerst tot je Sync ✓ ziet.','Sync first until you see Sync ✓.'));
+   const pending=await get('pendingRotation');
+   if(pending?.uid===session.uid){rotationPending=pending;paint();return;}
+   codeShown=C.generateKey();flow=5;paint();
+  }
+  if(a==='copyRotation'){
+   try{await navigator.clipboard.writeText(codeShown);feedback(T('Code gekopieerd. Bewaar ze veilig.','Code copied. Save it securely.'));}
+   catch{dlg.querySelector('#pairCode')?.select();feedback(T('Kopieer de geselecteerde code handmatig.','Copy the selected code manually.'));}
+  }
+  if(a==='cancelRotation'){codeShown='';flow=3;paint();}
+  if(a==='confirmRotation'){await rotateVault(codeShown);}
+  if(a==='resumeRotation'){await rotateVault(null);}
   if(a==='disconnect'){
+   const pending=await get('pendingRotation');
+   if(pending?.uid===session?.uid)throw Error(T('Voltooi eerst de lopende codewijziging.','Finish the pending code change first.'));
    if(!confirm(T('Dit apparaat ontkoppelen? Je lokale trainingen en de versleutelde cloudkluis blijven behouden.','Unpair this device? Local training and the encrypted cloud vault are preserved.')))return;
    active=false;clearTimeout(queued);
    try{if(session)await request('/auth/v1/logout?scope=local','POST',undefined,session.access)}catch{}
    await put('session',undefined);await put('key',undefined);await put('base',undefined);
    session=null;deviceKey=null;base=null;baseRevision=0;lastSync=0;conflict=null;flow=0;codeShown='';setStatus('idle');paint();
   }
- }catch(err){feedback(err.message||T('Probeer opnieuw.','Try again.'));}finally{btn.disabled=false;}
+ }catch(err){
+  if((a==='confirmRotation'||a==='resumeRotation')&&rotationPending){codeShown='';flow=3;setStatus('error',T('Codewijziging niet bevestigd. Hervat via Sync.','Code change unconfirmed. Resume via Sync.'));paint();}
+  feedback(err.message||T('Probeer opnieuw.','Try again.'));
+ }finally{btn.disabled=false;}
 });
 document.addEventListener('click',ev=>{
  const btn=ev.target.closest('[data-reset]');
@@ -313,7 +442,7 @@ setInterval(()=>sync(),30000);
 (async()=>{
  try{
   if(!ready)return;
-  session=await get('session')||null;const k=await get('key');
+  session=await get('session')||null;const pending=await get('pendingRotation');rotationPending=pending?.uid===session?.uid?pending:null;const k=await get('key');
   deviceKey=session&&k?.uid===session.uid?k.key:null;active=!!(session&&deviceKey);const m=await get('base');if(session&&m?.uid===session.uid){base=m.state;baseRevision=m.revision;}
   if(active)schedule(200);
  }catch{setStatus('error',T('Beveiligde apparaatopslag is niet beschikbaar.','Secure device storage is unavailable.'));}
