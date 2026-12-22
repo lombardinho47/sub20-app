@@ -227,21 +227,24 @@ let activityFilter='all';
 const strengthSchedule=(runs=allPlan())=>E.strengthPlan(state,runs,T(),state.profile.race);
 const strengthOn=(d,list=strengthSchedule())=>list.find(x=>x.date===d);
 const activityFeed=()=>[...E.completedActivities(state).map(a=>({...a,source:'activity'})),...state.logs.filter(l=>l.status==='done').map(l=>({...l,source:'legacy',sportCode:'run',sport:'Hardlopen',duration:l.minutes}))].sort((a,b)=>b.date.localeCompare(a.date)||Number(b.ts||0)-Number(a.ts||0));
-function activityMetrics(a){
- const km=Number(a.distance)||0,minutes=Number(a.duration)||0,code=a.sportCode;
- return [
- [tr('Duur','Time'),minutes.toFixed(1).replace(/\.0$/,'')+' min'],
- ...(km>0?[[tr('Afstand','Distance'),km.toFixed(2)+' km']]:[]),
- ...(km>0&&minutes>0&&(code==='run'||code==='walking')?[[tr('Tempo','Pace'),E.pace(minutes*60/km)]]:[]),
- ...(km>0&&minutes>0&&code==='cycling'?[[tr('Snelheid','Speed'),(km*60/minutes).toFixed(1)+' km/u']]:[]),
- ...(Number(a.elevation)>0?[[tr('Hoogtemeters','Elevation'),Number(a.elevation)+' m']]:[]),
- ...(Number(a.hr)>0?[[tr('Gem. hartslag','Avg HR'),Number(a.hr)+' bpm']]:[]),
- ...(Number(a.rpe)>0?[['RPE',a.rpe+'/10']]:[])
- ];
+// Keep the main metrics in a predictable order, including for older entries.
+const activityClock=seconds=>{const n=Math.max(0,Math.round(Number(seconds)||0)),h=Math.floor(n/3600),m=Math.floor(n/60)%60,sec=String(n%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+sec:String(m)+':'+sec;};
+const activityDecimal=(value,places)=>new Intl.NumberFormat(state.lang==='en'?'en-GB':'nl-BE',{minimumFractionDigits:places,maximumFractionDigits:places,useGrouping:false}).format(value);
+function activitySpeed(code,km,seconds){
+ const missing=(label)=>[label,'—',''];
+ if(code==='cycling')return km>0&&seconds>0?[tr('Gem. snelheid','Avg speed'),activityDecimal(km*3600/seconds,1),tr('km/u','km/h')]:missing(tr('Gem. snelheid','Avg speed'));
+ if(code==='swimming')return km>0&&seconds>0?[tr('Gem. tempo','Avg pace'),activityClock(seconds/(km*10)),'/100 m']:missing(tr('Gem. tempo','Avg pace'));
+ const label=tr('Gem. tempo','Avg pace');
+ return km>0&&seconds>0&&['run','walking','football','other'].includes(code)?[label,activityClock(seconds/km),'/km']:missing(label);
 }
+function activityMetrics(a){
+ const km=Number(a.distance)||0,seconds=Math.round((Number(a.duration)||0)*60),hr=Number(a.hr)||0;
+ return [[tr('Afstand','Distance'),km>0?activityDecimal(km,2):'—',km>0?'km':''],[tr('Tijd','Time'),seconds>0?activityClock(seconds):'—',''],activitySpeed(a.sportCode,km,seconds),[tr('Gem. hartslag','Avg heart rate'),hr>0?String(hr):'—',hr>0?'bpm':'']];
+}
+function renderActivityMetrics(a){return '<div class="log-metrics">'+activityMetrics(a).map(([k,v,u])=>'<div class="log-metric'+(v==='—'?' metric-empty':'')+'"><span>'+esc(k)+'</span><b>'+esc(v)+(u?' <small>'+esc(u)+'</small>':'')+'</b></div>').join('')+'</div>';}
 function activityCard(a){
- const title=a.title||a.sport||sportName(a.sportCode),metrics=activityMetrics(a);
- return '<article class="card log-card"><div class="row"><div><div class="tiny">'+esc(fmt(a.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+(a.time?' · '+esc(a.time):'')+'</div><h2>'+esc(title)+'</h2></div>'+tag(sportName(a.sportCode),'gray')+'</div><div class="log-metrics">'+metrics.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>'+(a.notes?'<p class="sub log-notes">'+esc(a.notes)+'</p>':'')+'<div class="buttons">'+(a.source==='activity'?btn(tr('Bewerken','Edit'),'data-edit-logged="'+esc(a.id)+'"','secondary small')+btn(tr('Verwijder','Remove'),'data-delete-logged="'+esc(a.id)+'"','secondary small'):btn(tr('Verwijder','Remove'),'data-delete-log="'+esc(a.date)+'"','secondary small'))+'</div></article>';
+ const title=a.title||a.sport||sportName(a.sportCode), extras=[...(Number(a.elevation)>0?[[tr('Hoogtemeters','Elevation'),Number(a.elevation)+' m']]:[]),...(Number(a.rpe)>0?[[tr('Inspanning','Effort'),a.rpe+'/10']]:[])];
+ return '<article class="card log-card"><div class="row"><div><div class="tiny">'+esc(fmt(a.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+(a.time?' · '+esc(a.time):'')+'</div><h2>'+esc(title)+'</h2></div>'+tag(sportName(a.sportCode),'gray')+'</div>'+renderActivityMetrics(a)+(extras.length?'<div class="log-extras">'+extras.map(([k,v])=>'<span>'+esc(k)+' <b>'+esc(v)+'</b></span>').join('')+'</div>':'')+(a.notes?'<p class="sub log-notes">'+esc(a.notes)+'</p>':'')+'<div class="buttons">'+(a.source==='activity'?btn(tr('Bewerken','Edit'),'data-edit-logged="'+esc(a.id)+'"','secondary small')+btn(tr('Verwijder','Remove'),'data-delete-logged="'+esc(a.id)+'"','secondary small'):btn(tr('Verwijder','Remove'),'data-delete-log="'+esc(a.date)+'"','secondary small'))+'</div></article>';
 }
 function activities(){
  const all=activityFeed(),filtered=activityFilter==='all'?all:all.filter(a=>a.sportCode===activityFilter),week=weekDates(T()),thisWeek=all.filter(a=>week.includes(a.date)),minutes=thisWeek.reduce((s,a)=>s+(Number(a.duration)||0),0),runs=thisWeek.filter(a=>a.sportCode==='run').reduce((s,a)=>s+(Number(a.distance)||0),0);
@@ -251,27 +254,28 @@ function activities(){
  '<div class="activity-feed">'+(filtered.length?filtered.map(activityCard).join(''):'<div class="empty">'+tr('Nog geen activiteiten voor dit overzicht. Registreer een voltooide training om te beginnen.','No activities in this view. Log a completed session to begin.')+'</div>')+'</div>';
 }
 function recordActivity(d=T(),code='run',existing=null,strength=null){requireProfile(()=>{
- const a=existing||{},date=existing?.date||(d>T()?T():d),planned=code==='run'?getSession(date):null,initial=existing?.sportCode||code;
+ const a=existing||{},date=existing?.date||(d>T()?T():d),planned=code==='run'?getSession(date):null,initial=existing?.sportCode||code,totalSeconds=Math.round((Number(a.duration)||0)*60);
  modal(tr(existing?'Activiteit bewerken':'Activiteit registreren',existing?'Edit activity':'Log activity'),'<form id="recordForm"><div class="form-grid">'+
  field(tr('Sport','Sport'),select('sportCode',sportOptions(),initial))+
  field(tr('Datum','Date'),input('date',date,'date','required max="'+T()+'"'))+
  field(tr('Titel (optioneel)','Title (optional)'),input('title',a.title|| (strength?tr('Krachttraining '+strength.variant,'Strength training '+strength.variant):''),'text','maxlength="80" placeholder="'+tr('Bijv. rustige duurloop','e.g. easy run')+'"'),'full')+
  field(tr('Tijdstip (optioneel)','Time (optional)'),input('time',a.time||'','time'))+
- field(tr('Duur (minuten)','Time (minutes)'),input('duration',a.duration??'','number','required min="1" max="1200" step="0.1"'))+
+ field(tr('Tijd · minuten','Time · minutes'),input('durationMinutes',a.duration==null?'':Math.floor(totalSeconds/60),'number','required min="0" max="1200" step="1" inputmode="numeric" aria-label="'+tr('Minuten','Minutes')+'"'))+
+ field(tr('Seconden','Seconds'),input('durationSeconds',totalSeconds%60,'number','required min="0" max="59" step="1" inputmode="numeric" aria-label="'+tr('Seconden','Seconds')+'"'))+
  field(tr('Afstand (km, optioneel)','Distance (km, optional)'),input('distance',a.distance??'','number','min="0" max="1000" step="0.01"'))+
  field(tr('Hoogtemeters (optioneel)','Elevation (optional)'),input('elevation',a.elevation??'','number','min="0" max="15000" step="1"'))+
- field(tr('Gem. hartslag (optioneel)','Average HR (optional)'),input('hr',a.hr??'','number','min="25" max="250" step="1"'))+
+ field(tr('Gem. hartslag (optioneel)','Average HR (optional)'),input('hr',Number(a.hr)>0?a.hr:'','number','min="25" max="250" step="1"'))+
  field(tr('Inspanning RPE (1–10)','Effort RPE (1–10)'),input('rpe',a.rpe??'','number','required min="1" max="10" step="1"'))+
  field(tr('Pijn of ongewoon ongemak','Pain or unusual discomfort'),select('pain',[['no',tr('Geen','None')],['yes',tr('Ja','Yes')]],a.pain||'no'))+
  field(tr('Energie','Energy'),select('energy',[['normal',tr('Normaal','Normal')],['low',tr('Laag','Low')]],a.energy||'normal'))+
  field(tr('Werkelijke 5 km-tijd (optioneel)','Actual 5K result (optional)'),input('result',a.result||'','text','placeholder="23:30" pattern="[0-9]{1,3}:[0-5][0-9]"'),'full')+
  field(tr('Notities (optioneel)','Notes (optional)'),'<textarea name="notes" rows="3" maxlength="500" placeholder="'+tr('Hoe ging het? Oefeningen, sets, herhalingen of details.','How did it go? Exercises, sets, reps or details.')+'">'+esc(a.notes||'')+'</textarea>','full')+
- '</div><p class="tiny" id="activityPacePreview" aria-live="polite"></p><p class="tiny">'+tr('Registreer alleen werkelijk afgewerkte activiteiten. Vooraf geplande voetbaltrainingen blijven apart in je kalender. De registratie wordt lokaal bewaard en kan via je bestaande versleutelde synchronisatie worden gesynchroniseerd.','Log only completed activities. Planned football remains separate in your calendar. Records are stored locally and can sync via the existing encrypted sync.')+'</p>'+btn(tr('Activiteit opslaan','Save activity'),'type="submit"')+'</form>');
- const form=$('#recordForm'),updatePace=()=>{const f=new FormData(form),km=Number(f.get('distance')),min=Number(f.get('duration')),s=f.get('sportCode');$('#activityPacePreview').textContent=km>0&&min>0?(s==='run'||s==='walking'?tr('Gemiddeld tempo: ','Average pace: ')+E.pace(min*60/km):s==='cycling'?tr('Gemiddelde snelheid: ','Average speed: ')+(km*60/min).toFixed(1)+' km/u':''):'';};
+ '</div><div class="activity-preview"><h3>'+tr('Jouw statistieken','Your statistics')+'</h3><div id="activityPacePreview" aria-live="polite"></div></div><p class="tiny">'+tr('Registreer alleen werkelijk afgewerkte activiteiten. Vooraf geplande voetbaltrainingen blijven apart in je kalender. De registratie wordt lokaal bewaard en kan via je bestaande versleutelde synchronisatie worden gesynchroniseerd.','Log only completed activities. Planned football remains separate in your calendar. Records are stored locally and can sync via the existing encrypted sync.')+'</p>'+btn(tr('Activiteit opslaan','Save activity'),'type="submit"')+'</form>');
+ const form=$('#recordForm'),updatePace=()=>{const f=new FormData(form),duration=Number(f.get('durationMinutes'))+Number(f.get('durationSeconds'))/60;$('#activityPacePreview').innerHTML=renderActivityMetrics({distance:Number(f.get('distance')),duration,sportCode:f.get('sportCode'),hr:Number(f.get('hr'))});};
  form.addEventListener('input',updatePace);updatePace();
  form.onsubmit=e=>{
-  e.preventDefault();const f=Object.fromEntries(new FormData(form)),type=f.sportCode,duration=Number(f.duration),distance=Number(f.distance)||0,rpe=Number(f.rpe),result=E.seconds(f.result);
-  if(!sportOptions().some(x=>x[0]===type)||!/^\d{4}-\d{2}-\d{2}$/.test(f.date)||E.dateKey(new Date(f.date+'T12:00'))!==f.date||f.date>T()||!(duration>=1&&duration<=1200)||!(distance>=0&&distance<=1000)||!(rpe>=1&&rpe<=10))return toast(tr('Controleer datum en waarden.','Check date and values.'));
+  e.preventDefault();const f=Object.fromEntries(new FormData(form)),type=f.sportCode,wholeMinutes=Number(f.durationMinutes),secondsPart=Number(f.durationSeconds),duration=wholeMinutes+secondsPart/60,distance=Number(f.distance)||0,rpe=Number(f.rpe),result=E.seconds(f.result);
+  if(!sportOptions().some(x=>x[0]===type)||!/^\d{4}-\d{2}-\d{2}$/.test(f.date)||E.dateKey(new Date(f.date+'T12:00'))!==f.date||f.date>T()||!Number.isInteger(wholeMinutes)||!Number.isInteger(secondsPart)||wholeMinutes<0||secondsPart<0||secondsPart>59||!(duration>=1&&duration<=1200)||!(distance>=0&&distance<=1000)||!(rpe>=1&&rpe<=10))return toast(tr('Controleer datum en waarden.','Check date and values.'));
   if(f.result&&(type!=='run'||distance<4.95||distance>5.15||!result||result<750||result>7200))return toast(tr('Voer een echte 5 km-tijd alleen in bij een hardloopactiviteit van ongeveer 5 km.','Enter an actual 5K time only for a run of approximately 5 km.'));
   if(type==='run'&&E.runningRecords(state).some(l=>l.date===f.date)&&!existing&&!confirm(tr('Er staat al een looptraining op deze datum. Registreer deze alleen als het een aparte looptraining is.','A run is already logged on this date. Add this only if it is a separate run.')))return;
   const before=state.activities,record={id:existing?.id||(window.crypto?.randomUUID?.()||'act-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)),completed:true,sportCode:type,sport:sportName(type),kind:'Registratie',title:String(f.title||sportName(type)).trim().slice(0,80),date:f.date,time:f.time||'',day:E.weekday(f.date),duration,distance,elevation:Number(f.elevation)||0,hr:Number(f.hr)||0,rpe,pain:f.pain==='yes'?'yes':'no',energy:f.energy==='low'?'low':'normal',result:f.result?E.time(result):'',notes:String(f.notes||'').trim().slice(0,500),ts:Date.now()};
