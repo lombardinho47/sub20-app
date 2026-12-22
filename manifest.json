@@ -1,0 +1,27 @@
+{
+  "name": "Sub 20 Running Coach",
+  "short_name": "Sub 20",
+  "description": "Personal 5K training coach",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e1316",
+  "theme_color": "#101619",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./",
+  "lang": "nl",
+  "orientation": "any"
+}
