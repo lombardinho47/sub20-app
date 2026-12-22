@@ -1,6 +1,6 @@
-// Sub20 version 1575485e763e
-const CACHE='sub20-shell-1575485e763e';
-const ASSETS=["./index.html","./app.js?v=1575485e763e","./engine.js?v=1575485e763e","./style.css?v=1575485e763e","./update.js?v=1575485e763e","./manifest.json","./icon.png","./icon-maskable.png","./apple-touch-icon.png"];
+// Sub20 version 8c0ebc82145d
+const CACHE='sub20-shell-8c0ebc82145d';
+const ASSETS=["./index.html","./app.js?v=8c0ebc82145d","./engine.js?v=8c0ebc82145d","./style.css?v=8c0ebc82145d","./update.js?v=8c0ebc82145d","./manifest.json","./icon.png","./icon-maskable.png","./apple-touch-icon.png"];
 const scope=self.registration.scope;
 const within=url=>url.origin===self.location.origin&&url.href.startsWith(scope);
 self.addEventListener('install',event=>{
