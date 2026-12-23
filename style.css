@@ -473,3 +473,51 @@ dialog,#syncDialog{background:var(--panel);border-color:#40515e;border-radius:14
  .week-controls{margin-bottom:3px}.calendar-day{min-height:60px}.compact-week{gap:3px}
 }
 @media(max-width:355px) and (max-height:740px){.progress-number strong{font-size:24px}.calendar-day .day-code{font-size:8px;gap:1px}}
+
+/* Sub 20 session capture — original brand UI, not a copied sports-app layout. */
+.workout-actions{display:grid;grid-template-columns:1.05fr 1fr;gap:8px;align-items:stretch}
+.workout-actions .workout-open{min-width:0;gap:6px;justify-content:center;text-align:center;padding:9px 7px;font-size:13px;font-weight:750}
+.workout-actions .workout-details{background:var(--panel-raised);color:var(--txt);border:1px solid var(--border)}
+.workout-actions .workout-record{background:var(--lime);color:#152014}
+.workout-actions .workout-open .ui-icon{flex:0 0 17px;width:17px;height:17px}
+.record-entry,.empty-record{display:inline-flex!important;align-items:center;justify-content:center;gap:7px}.record-entry .ui-icon,.empty-record .ui-icon{width:19px;height:19px;flex-shrink:0}
+.empty-workout .empty-record{margin-top:7px;min-height:44px;background:var(--panel-raised);color:var(--lime)}
+#modal.recorder-modal{width:min(580px,calc(100% - 24px));max-width:580px;padding:20px;max-height:min(900px,calc(100dvh - 24px));overflow:auto;border-radius:16px;background:var(--bg);border-color:#34434e}
+.recorder-modal .dialog-head{background:var(--bg);margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.recorder-modal .dialog-head h2{font-size:21px;letter-spacing:-.03em}.recorder-modal .dialog-head .x{min-width:44px;min-height:44px}
+.record-console{display:grid;gap:11px;min-width:0}.record-console [hidden]{display:none!important}
+.record-selector{display:grid;grid-template-columns:1fr 1fr;gap:9px;min-width:0}.record-selector .field{margin:0;min-width:0}.record-selector label{font-size:11px;font-weight:650;color:var(--sub);margin-bottom:5px}.record-selector select{height:44px;width:100%;min-width:0;padding:6px 9px;border-radius:8px;font-size:15px}
+.record-status{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:20px;color:var(--sub);font-size:12px}.record-status #gpsStatus{color:var(--lime);font-weight:730;display:inline-flex;align-items:center;gap:7px}.record-status #gpsStatus:before{content:'';width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:currentColor}.record-status #gpsStatus[data-phase="searching"]{color:var(--yellow)}.record-status #gpsStatus[data-phase="paused"]{color:var(--yellow)}.record-status #gpsStatus[data-phase="ready"]{color:var(--sub)}
+.record-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);background:var(--panel);border-radius:11px;overflow:hidden}
+.record-clock{grid-column:1/-1;display:grid;justify-items:center;gap:2px;padding:13px 10px 12px;border-bottom:1px solid var(--border)}
+.record-clock>span{font-size:13px;font-weight:650;color:var(--sub)}.record-clock>strong{font-variant-numeric:tabular-nums;font-size:clamp(43px,11vw,61px);letter-spacing:-.065em;line-height:1.05;color:var(--txt)}
+.record-stat{display:grid;justify-items:center;align-content:center;gap:4px;padding:12px 4px;min-width:0}
+.record-stat+.record-stat{border-left:1px solid var(--border)}.record-stat>span{font-size:11px;font-weight:650;color:var(--sub);text-align:center;line-height:1.15}
+.record-stat>strong{font-size:clamp(23px,6.2vw,34px);letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1.08;overflow-wrap:anywhere}.record-stat:first-of-type>strong{color:var(--lime)}.record-stat>small{font-size:11px;color:var(--sub)}
+.record-console[data-mode="timer"] .record-stat{display:none}.record-console[data-mode="timer"] .record-clock{border:0;padding:24px 12px}
+.record-map-wrap{position:relative;min-width:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#14212b}
+#gpsPreview .route-map{border-radius:0;aspect-ratio:12/7}#gpsPreview .route-map .route-line{stroke:var(--lime)}
+.record-map-empty{min-height:155px;aspect-ratio:12/7;display:grid;align-content:center;justify-items:center;text-align:center;gap:7px;padding:24px 18px;background-color:#152331;background-image:linear-gradient(#2b42532c 1px,transparent 1px),linear-gradient(90deg,#2b42532c 1px,transparent 1px);background-size:27px 27px}
+.record-map-empty>.ui-icon{width:35px;height:35px;color:var(--lime)}.record-map-empty>strong{font-size:15px}.record-map-empty>span{font-size:12px;color:var(--sub);max-width:250px;line-height:1.4}
+.record-map-toggle{position:absolute;z-index:3;top:8px;right:8px;font-size:11px;font-weight:700;background:#0f1721e8;color:var(--txt);border:1px solid #536474;min-height:44px;padding:6px 9px;border-radius:7px}
+.record-map-toggle:disabled{opacity:.42}
+.record-note{display:grid;gap:2px;font-size:11px;line-height:1.35;color:var(--sub);min-width:0}.record-note p{font-size:11px;line-height:1.35;margin:0}.record-note #gpsWake{color:var(--txt);font-weight:650}
+.record-controls{display:grid;grid-template-columns:1.35fr 1fr;gap:9px;align-items:stretch}
+.record-main-action,.record-finish{min-height:54px;border-radius:9px;padding:10px 8px;font-weight:800;font-size:15px;letter-spacing:-.01em}
+.record-main-action{background:var(--lime);color:#101c11}.record-main-action.pause{background:var(--yellow);color:#222018}.record-finish{background:var(--panel-raised);border:1px solid #425564;color:var(--txt)}.record-finish:disabled{opacity:.44}
+.record-discard{min-height:44px;color:var(--red);font-size:12px;font-weight:640;background:transparent;text-align:center}
+.record-review-summary{margin:0 0 12px}.record-review-summary .log-metrics{margin:0}.captured-review>.sub{margin:8px 0 14px}
+@media(max-width:767px),(max-width:1024px) and (max-height:520px) and (orientation:landscape){
+ #modal.recorder-modal{inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:100vh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:calc(10px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));}
+ #modal.recorder-modal .dialog-head{margin:0 0 8px;padding:2px 0 8px;top:0;z-index:4}
+ .record-console{gap:9px}.record-stat{padding:10px 3px}.record-clock{padding:12px 8px}
+ .record-selector select{font-size:16px}.record-main-action,.record-finish{min-height:54px}
+ .record-map-empty{min-height:130px}
+}
+@media(max-width:767px) and (max-height:740px){.record-console{gap:7px}.record-clock{padding:8px 6px}.record-clock>strong{font-size:44px}.record-stat{padding:8px 3px}.record-map-empty{min-height:112px;aspect-ratio:12/5.5}#gpsPreview .route-map{aspect-ratio:12/7}.record-note{gap:1px}.record-controls button{min-height:48px}.record-discard{min-height:44px}}
+@media(max-width:355px){.record-stat>span{font-size:10px}.record-stat>strong{font-size:22px}.workout-actions .workout-open{font-size:11.5px}.record-selector select{padding-inline:6px}}
+
+.captured-review .record-edit-details{margin:12px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.captured-review .record-edit-details summary{cursor:pointer;font-weight:650;min-height:44px;display:list-item;padding:10px 0}
+.captured-review .record-edit-details .form-grid{padding-top:8px}
+.captured-review .activity-preview{display:none}
